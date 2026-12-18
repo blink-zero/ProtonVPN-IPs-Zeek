@@ -1,0 +1,6 @@
+ProtonVPN-IPs-Zeek
+This repository republishes data from https://github.com/tn3w/ProtonVPN-IPs
+(Apache License 2.0) converted to Zeek Input framework TSV files.
+The files protonvpn_*.tsv are derived from the upstream lists of the same names.
+This is an unofficial derivative and is not affiliated with or endorsed by
+Proton AG or the author of the upstream repository.

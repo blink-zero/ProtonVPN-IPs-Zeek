@@ -1,0 +1,13 @@
+{
+  "upstream": "https://github.com/tn3w/ProtonVPN-IPs",
+  "upstream_commit": "b073cceea68865b35466af22a59c5c2106731d74",
+  "upstream_commit_date": "2026-12-18T03:03:22Z",
+  "rows": {
+    "protonvpn_ips.tsv": 630,
+    "protonvpn_ip_ranges.tsv": 302,
+    "protonvpn_entry_ips.tsv": 993,
+    "protonvpn_entry_ip_ranges.tsv": 251,
+    "protonvpn_subdomains.tsv": 954
+  },
+  "invalid_entries_skipped": {}
+}
