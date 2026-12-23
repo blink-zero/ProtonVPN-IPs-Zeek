@@ -7,7 +7,8 @@
     "protonvpn_ip_ranges.tsv": 303,
     "protonvpn_entry_ips.tsv": 874,
     "protonvpn_entry_ip_ranges.tsv": 250,
-    "protonvpn_subdomains.tsv": 954
+    "protonvpn_subdomains.tsv": 954,
+    "enrichment_proton.tsv": 1333
   },
   "invalid_entries_skipped": {}
 }

@@ -10,7 +10,7 @@ All the data comes from the upstream repository (Apache-2.0, see `NOTICE`).
 
 Raw URLs: `https://raw.githubusercontent.com/blink-zero/ProtonVPN-IPs-Zeek/main/<file>`
 
-One file per upstream list, same names. Each file is a `#fields` header line and then one value per line.
+One file per upstream list, same names, each a `#fields` header line and then one value per line. `enrichment_proton.tsv` is the one derived file.
 
 | File | Column | Zeek type | Contents |
 |------|--------|-----------|----------|
@@ -19,6 +19,7 @@ One file per upstream list, same names. Each file is a `#fields` header line and
 | `protonvpn_entry_ips.tsv` | `ip` | `addr` | entry IPs, the address a client connects to |
 | `protonvpn_entry_ip_ranges.tsv` | `net` | `subnet` | routed prefixes holding an entry IP (wide, expect co-tenancy) |
 | `protonvpn_subdomains.tsv` | `host` | `string` | ProtonVPN server hostnames |
+| `enrichment_proton.tsv` | `ip`, `source`, `machine_type` | `addr`, strings | one merged row per exit or entry IP, for host-enrichment packages (see below) |
 
 `SYNC_INFO.json` records the upstream commit the files were built from and the row counts.
 
@@ -26,6 +27,13 @@ Values are canonical (compressed IPv6, lower-case hostnames), de-duplicated and 
 no timestamps, so a file only changes when its data changes. Upstream's `.json` copies and the 2 MB `protonvpn_logicals.json` are not converted.
 
 See the upstream README for why exit coverage is by /24 and the over-coverage trade-off that comes with it.
+
+## enrichment_proton.tsv
+
+A ready-made host list for enrichment packages that read a `#fields<TAB>ip<TAB>...` file. Columns:
+`ip` (exit and entry IPs, exact addresses), `source` (always `protonvpn`) and `machine_type`
+(`exit`, `entry`, or `entry+exit` when an IP is in both lists). Each IP appears once, so there is no
+exit-versus-entry clash when it is the only file that holds Proton IPs. Subnets and hostnames are not included.
 
 ## Using the files in Zeek
 

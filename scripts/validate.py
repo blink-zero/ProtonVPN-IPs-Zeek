@@ -45,6 +45,35 @@ def check_file(path: Path, col: str, ztype: str) -> tuple[list[str], int]:
     return errors[:20], max(0, len(lines) - 1)
 
 
+def check_enrichment(root: Path) -> tuple[list[str], int]:
+    """enrichment_proton.tsv: ip, source, machine_type; must equal the union of the exit and entry IP files."""
+    name = "enrichment_proton.tsv"
+    errors: list[str] = []
+    raw = (root / name).read_bytes()
+    if b"\r" in raw: errors.append("contains CR characters")
+    if not raw.endswith(b"\n"): errors.append("missing trailing newline")
+    lines = raw.decode("utf-8").split("\n")[:-1]
+    if not lines or lines[0] != "#fields\tip\tsource\tmachine_type": errors.append("bad header line")
+    def ips(f): return {x for x in (root / f).read_text().split("\n")[1:] if x}
+    ex, en = ips("protonvpn_ips.tsv"), ips("protonvpn_entry_ips.tsv")
+    seen = {}
+    for i, ln in enumerate(lines[1:], start=2):
+        parts = ln.split("\t")
+        if len(parts) != 3 or not all(parts):
+            errors.append(f"line {i}: need exactly 3 non-empty columns"); continue
+        ip, src, kind = parts
+        try: ok = ipaddress.ip_address(ip).compressed == ip
+        except ValueError: ok = False
+        if not ok: errors.append(f"line {i}: bad ip {ip!r}")
+        if src != "protonvpn": errors.append(f"line {i}: source must be protonvpn")
+        want = "entry+exit" if ip in ex and ip in en else "exit" if ip in ex else "entry" if ip in en else None
+        if kind != want: errors.append(f"line {i}: {ip} is {kind!r}, expected {want!r}")
+        if ip in seen: errors.append(f"line {i}: duplicate {ip}")
+        seen[ip] = kind
+    if set(seen) != ex | en: errors.append(f"IP set differs from the exit and entry lists by {len(set(seen) ^ (ex | en))} addresses")
+    return errors[:20], max(0, len(lines) - 1)
+
+
 def main() -> int:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     bad = 0; counts = {}
@@ -55,6 +84,12 @@ def main() -> int:
         errs, n = check_file(p, col, ztype); counts[name] = n
         print(("FAIL " if errs else "PASS ") + f"{name}: {n} rows ({ztype})")
         for e in errs: print("   ", e); bad += 1
+    if (root / "enrichment_proton.tsv").exists():
+        errs, n = check_enrichment(root); counts["enrichment_proton.tsv"] = n
+        print(("FAIL " if errs else "PASS ") + f"enrichment_proton.tsv: {n} rows")
+        for e in errs: print("   ", e); bad += 1
+    else:
+        print("FAIL enrichment_proton.tsv: missing"); bad += 1
     info = root / "SYNC_INFO.json"
     if info.exists():
         for name, n in json.loads(info.read_text())["rows"].items():

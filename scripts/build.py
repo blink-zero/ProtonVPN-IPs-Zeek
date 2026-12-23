@@ -7,7 +7,8 @@ DIR for --upstream is a checkout of https://github.com/tn3w/ProtonVPN-IPs.
 Each upstream list becomes one tab-separated file: a "#fields<TAB>column" header
 line, then one value per line. Zeek's ASCII reader matches columns by name and takes
 the types from the reading script's record, so the files hold only the key column.
-Output is deterministic (no timestamps), so a file only changes when its data does.
+It also writes enrichment_proton.tsv, one merged row per exit or entry IP (ip, source, machine_type), ready to be
+used as an enrichment file. Output is deterministic (no timestamps), so a file only changes when its data does.
 Standard library only.
 """
 import argparse
@@ -78,6 +79,20 @@ def render(col: str, rows: list[str]) -> str:
     return "\n".join([f"#fields\t{col}", *rows]) + "\n"
 
 
+ENRICH = "enrichment_proton.tsv"
+ENRICH_HEADER = "#fields\tip\tsource\tmachine_type"
+
+
+def merged_enrichment(exit_ips: list[str], entry_ips: list[str]) -> list[str]:
+    """One row per IP for hosts_data style enrichment: ip, source, machine_type (exit, entry or entry+exit)."""
+    ex, en = set(exit_ips), set(entry_ips)
+    rows = []
+    for ip in sorted(ex | en, key=lambda t: (ipaddress.ip_address(t).version, int(ipaddress.ip_address(t)))):
+        kind = "entry+exit" if ip in ex and ip in en else "exit" if ip in ex else "entry"
+        rows.append(f"{ip}\tprotonvpn\t{kind}")
+    return rows
+
+
 def previous_count(path: Path) -> int:
     return max(0, len(path.read_text().splitlines()) - 1) if path.exists() else 0
 
@@ -96,15 +111,20 @@ def main() -> None:
         before = previous_count(a.out / out)
         if before and len(rows) < before * 0.6 and not a.force:
             sys.exit(f"::error::{out} would shrink from {before} to {len(rows)} rows (>40%); use force to publish")
+    enrich = merged_enrichment(data["protonvpn_ips.tsv"], data["protonvpn_entry_ips.tsv"])
+    before = previous_count(a.out / ENRICH)
+    if before and len(enrich) < before * 0.6 and not a.force:
+        sys.exit(f"::error::{ENRICH} would shrink from {before} to {len(enrich)} rows (>40%); use force to publish")
     for out, rows in data.items():
         (a.out / out).write_text(render(FILES[out][1], rows))
+    (a.out / ENRICH).write_text("\n".join([ENRICH_HEADER, *enrich]) + "\n")
 
     git = lambda *x: subprocess.run(["git", "-C", str(a.upstream), *x], capture_output=True, text=True).stdout.strip()
     info = {
         "upstream": UPSTREAM_URL,
         "upstream_commit": git("rev-parse", "HEAD"),
         "upstream_commit_date": datetime.datetime.fromtimestamp(int(git("log", "-1", "--format=%ct") or 0), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "rows": {out: len(rows) for out, rows in data.items()},
+        "rows": {**{out: len(rows) for out, rows in data.items()}, ENRICH: len(enrich)},
         "invalid_entries_skipped": {k: v for k, v in dropped.items() if v},
     }
     (a.out / "SYNC_INFO.json").write_text(json.dumps(info, indent=2) + "\n")
